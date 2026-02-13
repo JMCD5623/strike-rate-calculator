@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Strike Rate Calculator - James McEntee</title>
+    <meta name="description" content="Calculate your personalized mortgage refinance strike rate with James McEntee's Strike Rate Calculator">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState } = React;
+        
+        // Lucide React icons as SVG components
+        const Calculator = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="4" y="2" width="16" height="20" rx="2"/>
+                <line x1="8" y1="6" x2="16" y2="6"/>
+                <line x1="16" y1="14" x2="16" y2="14.01"/>
+                <line x1="12" y1="14" x2="12" y2="14.01"/>
+                <line x1="8" y1="14" x2="8" y2="14.01"/>
+                <line x1="16" y1="18" x2="16" y2="18.01"/>
+                <line x1="12" y1="18" x2="12" y2="18.01"/>
+                <line x1="8" y1="18" x2="8" y2="18.01"/>
+            </svg>
+        );
+        
+        const TrendingDown = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/>
+                <polyline points="17 18 23 18 23 12"/>
+            </svg>
+        );
+        
+        const DollarSign = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="12" y1="1" x2="12" y2="23"/>
+                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+            </svg>
+        );
+        
+        const Calendar = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                <line x1="16" y1="2" x2="16" y2="6"/>
+                <line x1="8" y1="2" x2="8" y2="6"/>
+                <line x1="3" y1="10" x2="21" y2="10"/>
+            </svg>
+        );
+        
+        const PiggyBank = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2h0V5z"/>
+                <path d="M2 9v1c0 1.1.9 2 2 2h1"/>
+                <path d="M16 11h0"/>
+            </svg>
+        );
+
+        function StrikeRateCalculator() {
+            const [mode, setMode] = useState('forward');
+            const [inputs, setInputs] = useState({
+                currentRate: 6.5,
+                currentBalance: 400000,
+                yearsRemaining: 27,
+                proposedRate: 5.5,
+                closingCosts: 5000,
+                targetPaymentSavings: 300,
+                desiredMonthlySavings: 200
+            });
+
+            const handleInputChange = (field, value) => {
+                setInputs(prev => ({ ...prev, [field]: parseFloat(value) || 0 }));
+            };
+
+            const calculateMonthlyPayment = (principal, annualRate, years) => {
+                const monthlyRate = annualRate / 100 / 12;
+                const numPayments = years * 12;
+                if (monthlyRate === 0) return principal / numPayments;
+                return principal * (monthlyRate * Math.pow(1 + monthlyRate, numPayments)) / 
+                       (Math.pow(1 + monthlyRate, numPayments) - 1);
+            };
+
+            const calculateRequiredRate = (principal, currentRate, years, desiredSavings) => {
+                const currentPayment = calculateMonthlyPayment(principal, currentRate, years);
+                const targetPayment = currentPayment - desiredSavings;
+                
+                let low = 0;
+                let high = currentRate;
+                let mid = 0;
+                const tolerance = 0.001;
+                
+                for (let i = 0; i < 100; i++) {
+                    mid = (low + high) / 2;
+                    const payment = calculateMonthlyPayment(principal, mid, years);
+                    
+                    if (Math.abs(payment - targetPayment) < tolerance) {
+                        break;
+                    }
+                    
+                    if (payment > targetPayment) {
+                        high = mid;
+                    } else {
+                        low = mid;
+                    }
+                }
+                
+                return mid;
+            };
+
+            const effectiveProposedRate = mode === 'reverse' 
+                ? calculateRequiredRate(inputs.currentBalance, inputs.currentRate, inputs.yearsRemaining, inputs.desiredMonthlySavings)
+                : inputs.proposedRate;
+
+            const currentPayment = calculateMonthlyPayment(
+                inputs.currentBalance, 
+                inputs.currentRate, 
+                inputs.yearsRemaining
+            );
+
+            const proposedPayment = calculateMonthlyPayment(
+                inputs.currentBalance, 
+                effectiveProposedRate, 
+                inputs.yearsRemaining
+            );
+
+            const monthlySavings = currentPayment - proposedPayment;
+            const breakEvenMonths = inputs.closingCosts / monthlySavings;
+
+            const calculateTotalInterest = (principal, annualRate, years) => {
+                const payment = calculateMonthlyPayment(principal, annualRate, years);
+                return (payment * years * 12) - principal;
+            };
+
+            const currentTotalInterest = calculateTotalInterest(
+                inputs.currentBalance,
+                inputs.currentRate,
+                inputs.yearsRemaining
+            );
+
+            const proposedTotalInterest = calculateTotalInterest(
+                inputs.currentBalance,
+                effectiveProposedRate,
+                inputs.yearsRemaining
+            );
+
+            const netLifetimeSavings = currentTotalInterest - proposedTotalInterest - inputs.closingCosts;
+            const rateDrop = inputs.currentRate - effectiveProposedRate;
+            const isLargeLoan = inputs.currentBalance > 500000;
+            const ruleOfThumbMin = isLargeLoan ? 0.5 : 1.0;
+            const ruleOfThumbMet = rateDrop >= ruleOfThumbMin;
+            const meetsPaymentTarget = monthlySavings >= inputs.targetPaymentSavings;
+
+            const calculateYearsSaved = () => {
+                if (monthlySavings <= 0) return 0;
+                const extraPrincipal = monthlySavings;
+                const monthlyRate = effectiveProposedRate / 100 / 12;
+                let balance = inputs.currentBalance;
+                let months = 0;
+                const maxMonths = inputs.yearsRemaining * 12;
+                
+                while (balance > 0 && months < maxMonths) {
+                    const interest = balance * monthlyRate;
+                    const principalPayment = proposedPayment - interest + extraPrincipal;
+                    balance -= principalPayment;
+                    months++;
+                }
+                
+                const yearsSaved = inputs.yearsRemaining - (months / 12);
+                return Math.max(0, yearsSaved);
+            };
+
+            const yearsSaved = calculateYearsSaved();
+
+            const getRecommendation = () => {
+                if (breakEvenMonths <= 24 && netLifetimeSavings > 10000) {
+                    return { text: "Strong Refinance Candidate", color: "text-green-600", bg: "bg-green-50" };
+                } else if (breakEvenMonths <= 36 && netLifetimeSavings > 5000) {
+                    return { text: "Good Refinance Opportunity", color: "text-blue-600", bg: "bg-blue-50" };
+                } else if (breakEvenMonths > 60 || netLifetimeSavings < 0) {
+                    return { text: "Wait for Better Rates", color: "text-red-600", bg: "bg-red-50" };
+                } else {
+                    return { text: "Borderline - Monitor Rates", color: "text-yellow-600", bg: "bg-yellow-50" };
+                }
+            };
+
+            const recommendation = getRecommendation();
+
+            return (
+                <div className="max-w-5xl mx-auto p-6 bg-gradient-to-br from-blue-50 to-indigo-50 min-h-screen">
+                    <div className="bg-gradient-to-r from-blue-900 via-blue-800 to-blue-900 rounded-xl shadow-lg overflow-hidden mb-6 p-8">
+                        <div className="flex items-center justify-between flex-wrap gap-4">
+                            <div className="flex-1 min-w-[250px]">
+                                <h1 className="text-4xl md:text-6xl font-bold text-white mb-3" style={{fontFamily: 'cursive, "Brush Script MT", "Lucida Handwriting"'}}>
+                                    James McEntee
+                                </h1>
+                                <p className="text-blue-100 text-lg">
+                                    303.960.5132 - james.mcentee@hmaloans.com
+                                </p>
+                            </div>
+                            <div className="text-right">
+                                <p className="text-xl md:text-2xl font-bold text-white tracking-wide">
+                                    LOAN OFFICER NMLS#770180
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="bg-white rounded-xl shadow-lg p-8 mb-6">
+                        <div className="flex items-center gap-3 mb-6">
+                            <div className="w-8 h-8 text-indigo-600"><Calculator /></div>
+                            <h1 className="text-3xl font-bold text-gray-800">Strike Rate Calculator</h1>
+                        </div>
+                        <p className="text-gray-600 mb-6">
+                            Determine your personalized refinance trigger rate based on your financial goals
+                        </p>
+
+                        <div className="flex gap-4 mb-8 flex-col sm:flex-row">
+                            <button
+                                onClick={() => setMode('forward')}
+                                className={`flex-1 py-3 px-6 rounded-lg font-semibold transition-all ${
+                                    mode === 'forward'
+                                        ? 'bg-indigo-600 text-white shadow-md'
+                                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                                }`}
+                            >
+                                Calculate Savings from Rate
+                            </button>
+                            <button
+                                onClick={() => setMode('reverse')}
+                                className={`flex-1 py-3 px-6 rounded-lg font-semibold transition-all ${
+                                    mode === 'reverse'
+                                        ? 'bg-indigo-600 text-white shadow-md'
+                                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                                }`}
+                            >
+                                Find Rate for Desired Savings
+                            </button>
+                        </div>
+
+                        <div className="grid md:grid-cols-2 gap-6 mb-8">
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                    Current Interest Rate (%)
+                                </label>
+                                <input
+                                    type="number"
+                                    step="0.125"
+                                    value={inputs.currentRate}
+                                    onChange={(e) => handleInputChange('currentRate', e.target.value)}
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                    Current Loan Balance ($)
+                                </label>
+                                <input
+                                    type="number"
+                                    step="1000"
+                                    value={inputs.currentBalance}
+                                    onChange={(e) => handleInputChange('currentBalance', e.target.value)}
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                    Years Remaining on Loan
+                                </label>
+                                <input
+                                    type="number"
+                                    step="1"
+                                    value={inputs.yearsRemaining}
+                                    onChange={(e) => handleInputChange('yearsRemaining', e.target.value)}
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                />
+                            </div>
+
+                            {mode === 'forward' ? (
+                                <div>
+                                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                        Proposed Interest Rate (%)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        step="0.125"
+                                        value={inputs.proposedRate}
+                                        onChange={(e) => handleInputChange('proposedRate', e.target.value)}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                    />
+                                </div>
+                            ) : (
+                                <div>
+                                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                        Desired Monthly Savings ($)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        step="50"
+                                        value={inputs.desiredMonthlySavings}
+                                        onChange={(e) => handleInputChange('desiredMonthlySavings', e.target.value)}
+                                        className="w-full px-4 py-2 border border-green-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent bg-green-50"
+                                    />
+                                    <p className="text-xs text-gray-500 mt-1">
+                                        We'll calculate the rate needed to achieve this
+                                    </p>
+                                </div>
+                            )}
+
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                    Estimated Closing Costs ($)
+                                </label>
+                                <input
+                                    type="number"
+                                    step="100"
+                                    value={inputs.closingCosts}
+                                    onChange={(e) => handleInputChange('closingCosts', e.target.value)}
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                    Target Monthly Savings ($)
+                                </label>
+                                <input
+                                    type="number"
+                                    step="50"
+                                    value={inputs.targetPaymentSavings}
+                                    onChange={(e) => handleInputChange('targetPaymentSavings', e.target.value)}
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                />
+                            </div>
+                        </div>
+
+                        {mode === 'reverse' && (
+                            <div className="bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-300 p-6 rounded-lg mb-8">
+                                <div className="flex items-center justify-between flex-wrap gap-4">
+                                    <div>
+                                        <p className="text-sm font-semibold text-gray-600 mb-1">Your Strike Rate Target:</p>
+                                        <p className="text-4xl font-bold text-green-600">{effectiveProposedRate.toFixed(3)}%</p>
+                                        <p className="text-sm text-gray-600 mt-2">
+                                            Lock when rates hit this level to save ${inputs.desiredMonthlySavings}/month
+                                        </p>
+                                    </div>
+                                    <div className="text-right">
+                                        <p className="text-sm text-gray-600">Rate drop needed:</p>
+                                        <p className="text-2xl font-bold text-gray-800">{rateDrop.toFixed(3)}%</p>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        <div className={`${recommendation.bg} border-l-4 border-${recommendation.color.replace('text-', '')} p-4 rounded-lg mb-8`}>
+                            <p className={`text-lg font-bold ${recommendation.color}`}>
+                                {recommendation.text}
+                            </p>
+                        </div>
+
+                        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-6 rounded-lg border border-blue-200">
+                                <div className="flex items-center gap-2 mb-3">
+                                    <div className="w-5 h-5 text-blue-600"><Calendar /></div>
+                                    <h3 className="font-bold text-gray-800">Break-Even Point</h3>
+                                </div>
+                                <p className="text-3xl font-bold text-blue-600 mb-2">
+                                    {breakEvenMonths.toFixed(1)} months
+                                </p>
+                                <p className="text-sm text-gray-600">
+                                    {breakEvenMonths <= 24 ? '✓ Excellent' : breakEvenMonths <= 36 ? '✓ Good' : '⚠ Long payback'}
+                                </p>
+                                <p className="text-xs text-gray-500 mt-2">
+                                    Target: 24-36 months
+                                </p>
+                            </div>
+
+                            <div className="bg-gradient-to-br from-green-50 to-green-100 p-6 rounded-lg border border-green-200">
+                                <div className="flex items-center gap-2 mb-3">
+                                    <div className="w-5 h-5 text-green-600"><DollarSign /></div>
+                                    <h3 className="font-bold text-gray-800">Monthly Savings</h3>
+                                </div>
+                                <p className="text-3xl font-bold text-green-600 mb-2">
+                                    ${monthlySavings.toFixed(2)}
+                                </p>
+                                <p className="text-sm text-gray-600">
+                                    {meetsPaymentTarget ? '✓ Meets your target' : '⚠ Below target'}
+                                </p>
+                                <p className="text-xs text-gray-500 mt-2">
+                                    Target: ${inputs.targetPaymentSavings}/month
+                                </p>
+                            </div>
+
+                            <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-6 rounded-lg border border-purple-200">
+                                <div className="flex items-center gap-2 mb-3">
+                                    <div className="w-5 h-5 text-purple-600"><PiggyBank /></div>
+                                    <h3 className="font-bold text-gray-800">Lifetime Savings</h3>
+                                </div>
+                                <p className="text-3xl font-bold text-purple-600 mb-2">
+                                    ${netLifetimeSavings.toLocaleString()}
+                                </p>
+                                <p className="text-sm text-gray-600">
+                                    After closing costs
+                                </p>
+                                <p className="text-xs text-gray-500 mt-2">
+                                    Interest saved over loan term
+                                </p>
+                            </div>
+
+                            <div className="bg-gradient-to-br from-orange-50 to-orange-100 p-6 rounded-lg border border-orange-200">
+                                <div className="flex items-center gap-2 mb-3">
+                                    <div className="w-5 h-5 text-orange-600"><TrendingDown /></div>
+                                    <h3 className="font-bold text-gray-800">Rate Drop</h3>
+                                </div>
+                                <p className="text-3xl font-bold text-orange-600 mb-2">
+                                    {rateDrop.toFixed(2)}%
+                                </p>
+                                <p className="text-sm text-gray-600">
+                                    {ruleOfThumbMet ? '✓ Meets threshold' : '⚠ Below threshold'}
+                                </p>
+                                <p className="text-xs text-gray-500 mt-2">
+                                    {isLargeLoan ? 'Target: 0.5-0.75% (large loan)' : 'Target: 1.0%'}
+                                </p>
+                            </div>
+
+                            <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 p-6 rounded-lg border border-indigo-200">
+                                <div className="flex items-center gap-2 mb-3">
+                                    <div className="w-5 h-5 text-indigo-600"><DollarSign /></div>
+                                    <h3 className="font-bold text-gray-800">Monthly Payments</h3>
+                                </div>
+                                <p className="text-sm text-gray-600 mb-1">
+                                    Current: <span className="font-bold">${currentPayment.toFixed(2)}</span>
+                                </p>
+                                <p className="text-sm text-gray-600">
+                                    Proposed: <span className="font-bold text-indigo-600">${proposedPayment.toFixed(2)}</span>
+                                </p>
+                            </div>
+
+                            <div className="bg-gradient-to-br from-teal-50 to-teal-100 p-6 rounded-lg border border-teal-200">
+                                <div className="flex items-center gap-2 mb-3">
+                                    <div className="w-5 h-5 text-teal-600"><Calendar /></div>
+                                    <h3 className="font-bold text-gray-800">Early Payoff</h3>
+                                </div>
+                                <p className="text-3xl font-bold text-teal-600 mb-2">
+                                    {yearsSaved.toFixed(1)} years
+                                </p>
+                                <p className="text-sm text-gray-600">
+                                    If savings reinvested
+                                </p>
+                                <p className="text-xs text-gray-500 mt-2">
+                                    Pay off loan earlier
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="mt-8 bg-gray-50 p-6 rounded-lg border border-gray-200">
+                            <h3 className="font-bold text-gray-800 mb-4">Your Strike Rate Strategy</h3>
+                            <div className="space-y-2 text-sm text-gray-700">
+                                {mode === 'reverse' ? (
+                                    <>
+                                        <p>✓ Set your strike rate at <span className="font-bold text-green-600">{effectiveProposedRate.toFixed(3)}%</span> to achieve ${inputs.desiredMonthlySavings}/month savings</p>
+                                        <p>✓ This requires a <span className="font-bold">{rateDrop.toFixed(3)}%</span> drop from your current rate</p>
+                                        <p>✓ At this rate, you'll save <span className="font-bold">${monthlySavings.toFixed(2)}/month</span></p>
+                                        <p>✓ You'll recoup closing costs in <span className="font-bold">{breakEvenMonths.toFixed(1)} months</span></p>
+                                        {yearsSaved > 0 && (
+                                            <p>✓ Reinvesting savings could pay off your loan <span className="font-bold">{yearsSaved.toFixed(1)} years early</span></p>
+                                        )}
+                                    </>
+                                ) : (
+                                    <>
+                                        <p>✓ Set your strike rate at <span className="font-bold text-indigo-600">{effectiveProposedRate.toFixed(3)}%</span> or better</p>
+                                        <p>✓ Monitor rates daily for opportunities to lock</p>
+                                        <p>✓ This refinance would save you <span className="font-bold">${monthlySavings.toFixed(2)}/month</span></p>
+                                        <p>✓ You'll recoup closing costs in <span className="font-bold">{breakEvenMonths.toFixed(1)} months</span></p>
+                                        {yearsSaved > 0 && (
+                                            <p>✓ Reinvesting savings could pay off your loan <span className="font-bold">{yearsSaved.toFixed(1)} years early</span></p>
+                                        )}
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="text-center text-sm text-gray-600 bg-white rounded-lg shadow p-6">
+                        <p className="font-semibold text-gray-800 mb-2">Questions about your strike rate strategy?</p>
+                        <p className="mb-1">Contact <span className="font-bold">James McEntee</span> - Loan Officer NMLS#770180</p>
+                        <p className="text-indigo-600 font-medium">303.960.5132 | james.mcentee@hmaloans.com</p>
+                        <p className="text-xs text-gray-500 mt-4">This calculator provides estimates. Consult with your mortgage professional for personalized advice.</p>
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<StrikeRateCalculator />, document.getElementById('root'));
+    </script>
+</body>
+</html>
